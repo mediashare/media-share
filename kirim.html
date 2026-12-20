@@ -8,97 +8,42 @@
     * { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', system-ui, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      margin: 0;
-      padding: 20px;
+      background: #0f172a; color: #e2e8f0;
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; margin: 0; padding: 20px;
     }
     .container {
-      background: #1e293b;
-      padding: 32px;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 480px;
+      background: #1e293b; padding: 32px; border-radius: 16px;
+      width: 100%; max-width: 480px;
       box-shadow: 0 20px 60px rgba(0,0,0,0.5);
     }
-    h1 {
-      font-size: 1.5rem;
-      margin-top: 0;
-      margin-bottom: 8px;
-      color: #38bdf8;
-      text-align: center;
-    }
-    .subtitle {
-      text-align: center;
-      font-size: 0.85rem;
-      color: #94a3b8;
-      margin-bottom: 24px;
-    }
-    label {
-      display: block;
-      font-size: 0.85rem;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: #cbd5e1;
-    }
+    h1 { font-size: 1.5rem; margin: 0 0 8px; color: #38bdf8; text-align: center; }
+    .subtitle { text-align: center; font-size: 0.85rem; color: #94a3b8; margin-bottom: 24px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
     input {
-      width: 100%;
-      padding: 10px 12px;
-      margin-bottom: 16px;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      background: #0f172a;
-      color: #f1f5f9;
-      font-size: 0.95rem;
-      transition: border-color 0.2s;
+      width: 100%; padding: 10px 12px; margin-bottom: 16px;
+      border: 1px solid #334155; border-radius: 8px;
+      background: #0f172a; color: #f1f5f9; font-size: 0.95rem;
     }
-    input:focus {
-      outline: none;
-      border-color: #38bdf8;
-    }
+    input:focus { outline: none; border-color: #38bdf8; }
     button {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
+      width: 100%; padding: 12px; border: none; border-radius: 8px;
+      font-size: 1rem; font-weight: 700; cursor: pointer;
       transition: background 0.2s, transform 0.1s;
     }
     button:active { transform: scale(0.98); }
-    #sendBtn {
-      background: #38bdf8;
-      color: #0f172a;
-      margin-bottom: 10px;
-    }
+    #sendBtn { background: #38bdf8; color: #0f172a; margin-bottom: 10px; }
     #sendBtn:hover { background: #7dd3fc; }
-    #stopBtn {
-      background: #ef4444;
-      color: white;
-    }
+    #stopBtn { background: #ef4444; color: white; }
     #stopBtn:hover { background: #f87171; }
     #status {
-      margin-top: 16px;
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      text-align: center;
-      background: #0f172a;
-      color: #94a3b8;
-      min-height: 20px;
+      margin-top: 16px; padding: 10px; border-radius: 8px;
+      font-size: 0.85rem; text-align: center;
+      background: #0f172a; color: #94a3b8; min-height: 20px;
     }
     .preview {
-      margin-top: 12px;
-      padding: 10px;
-      border-radius: 8px;
-      background: #0f172a;
-      font-size: 0.8rem;
-      color: #7dd3fc;
+      margin-top: 12px; padding: 10px; border-radius: 8px;
+      background: #0f172a; font-size: 0.8rem; color: #7dd3fc;
       word-break: break-all;
     }
   </style>
@@ -111,7 +56,7 @@
     <form id="mediaForm">
       <label for="mediaUrl">URL Media *</label>
       <input type="url" id="mediaUrl" required
-             placeholder="https://www.youtube.com/watch?v=...">
+             placeholder="https://www.youtube.com/watch?v=... atau https://.../video.mp4">
 
       <label for="donorName">Nama Donatur</label>
       <input type="text" id="donorName" placeholder="Nama Anda (opsional)">
@@ -122,118 +67,109 @@
       <label for="startTime">Mulai dari detik (opsional)</label>
       <input type="number" id="startTime" placeholder="0" min="0" value="0">
 
+      <label for="token">Token Akses *</label>
+      <input type="password" id="token" required placeholder="Token rahasia">
+
       <button type="submit" id="sendBtn">🚀 Kirim ke Overlay</button>
     </form>
 
     <button id="stopBtn">⏹ Hentikan Media</button>
-    <div id="status">Siap mengirim.</div>
+    <div id="status">Menghubungkan...</div>
     <div id="preview" class="preview" style="display:none;"></div>
   </div>
 
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
   <script>
-    // ============================================================
-    // KONFIGURASI
-    // ============================================================
     const CHANNEL_NAME = 'mediaShareChannel_100';
-    const STORAGE_KEY = 'mediaShareMessage_100';
+    const STORAGE_KEY  = 'mediaShareMessage_100';
+    const MQTT_BROKER  = 'wss://broker.emqx.io:8084/mqtt';
+    const MQTT_TOPIC   = 'mediashare100/room_mediashare_2026';
+    const SECRET_TOKEN = 'mediashare123'; // HARUS SAMA DENGAN OVERLAY.HTML
 
-    // ============================================================
-    // INISIALISASI KANAL KOMUNIKASI
-    // ============================================================
     let channel = null;
-    try {
-      channel = new BroadcastChannel(CHANNEL_NAME);
-    } catch (e) {
-      console.warn('BroadcastChannel tidak didukung, fallback ke localStorage.');
+    try { channel = new BroadcastChannel(CHANNEL_NAME); } catch (e) {}
+
+    let mqttClient = null;
+    function initMqtt() {
+      if (typeof mqtt === 'undefined') {
+        document.getElementById('status').textContent = '⚠️ MQTT CDN gagal dimuat.';
+        return;
+      }
+      try {
+        mqttClient = mqtt.connect(MQTT_BROKER, {
+          clientId: 'kirim_' + Math.random().toString(16).slice(2, 10),
+          reconnectPeriod: 3000,
+          connectTimeout: 8000
+        });
+        mqttClient.on('connect', () => {
+          document.getElementById('status').textContent = '✅ Terhubung ke relay. Siap mengirim.';
+        });
+        mqttClient.on('error', (err) => {
+          console.warn('MQTT error:', err);
+          document.getElementById('status').textContent = '⚠️ Relay error, mencoba lagi...';
+        });
+        mqttClient.on('close', () => {
+          document.getElementById('status').textContent = '🔌 Relay terputus, menyambung ulang...';
+        });
+      } catch (e) {
+        console.warn('Gagal init MQTT:', e);
+      }
     }
+    initMqtt();
 
     // ============================================================
-    // PARSER URL MEDIA
+    // PARSER URL: YouTube, TikTok, X, IG, FB, MP4/direct, dll
     // ============================================================
     function parseMediaUrl(url) {
       url = url.trim();
 
-      // --- YouTube (reguler, short, shorts, embed) ---
       const ytMatch = url.match(
         /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
       );
-      if (ytMatch) {
-        return { type: 'youtube', id: ytMatch[1], rawUrl: url };
-      }
+      if (ytMatch) return { type: 'youtube', id: ytMatch[1], rawUrl: url };
 
-      // --- TikTok (video penuh) ---
-      const ttMatch = url.match(
-        /tiktok\.com\/@[^/]+\/video\/(\d+)/
-      );
-      if (ttMatch) {
-        return { type: 'tiktok', id: ttMatch[1], rawUrl: url };
-      }
-      // TikTok player langsung
+      const ttMatch = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
+      if (ttMatch) return { type: 'tiktok', id: ttMatch[1], rawUrl: url };
       const ttPlayerMatch = url.match(/tiktok\.com\/player\/v1\/(\d+)/);
-      if (ttPlayerMatch) {
-        return { type: 'tiktok', id: ttPlayerMatch[1], rawUrl: url };
-      }
-      // TikTok short link — tidak bisa di-embed langsung, beri peringatan
+      if (ttPlayerMatch) return { type: 'tiktok', id: ttPlayerMatch[1], rawUrl: url };
       if (/vm\.tiktok\.com|vt\.tiktok\.com|tiktok\.com\/t\//.test(url)) {
         return { type: 'tiktok_short', id: null, rawUrl: url };
       }
 
-      // --- Twitter / X ---
-      const twMatch = url.match(
-        /(?:twitter\.com|x\.com)\/[^/]+\/status\/(\d+)/
-      );
-      if (twMatch) {
-        return { type: 'twitter', id: twMatch[1], rawUrl: url };
-      }
+      const twMatch = url.match(/(?:twitter\.com|x\.com)\/[^/]+\/status\/(\d+)/);
+      if (twMatch) return { type: 'twitter', id: twMatch[1], rawUrl: url };
 
-      // --- Instagram (p, reel, tv) ---
-      const igMatch = url.match(
-        /instagram\.com\/(p|reel|tv)\/([a-zA-Z0-9_-]+)/
-      );
-      if (igMatch) {
-        return { type: 'instagram', subType: igMatch[1], id: igMatch[2], rawUrl: url };
-      }
+      const igMatch = url.match(/instagram\.com\/(p|reel|tv)\/([a-zA-Z0-9_-]+)/);
+      if (igMatch) return { type: 'instagram', subType: igMatch[1], id: igMatch[2], rawUrl: url };
 
-      // --- Facebook ---
-      const fbMatch = url.match(
-        /facebook\.com\/.*\/videos\/(\d+)/
-      );
-      if (fbMatch) {
-        return { type: 'facebook', id: fbMatch[1], rawUrl: url };
-      }
+      const fbMatch = url.match(/facebook\.com\/.*\/videos\/(\d+)/);
+      if (fbMatch) return { type: 'facebook', id: fbMatch[1], rawUrl: url };
       const fbWatchMatch = url.match(/facebook\.com\/watch\/\?v=(\d+)/);
-      if (fbWatchMatch) {
-        return { type: 'facebook', id: fbWatchMatch[1], rawUrl: url };
-      }
-      if (/fb\.watch\//.test(url)) {
-        return { type: 'facebook_short', id: null, rawUrl: url };
-      }
+      if (fbWatchMatch) return { type: 'facebook', id: fbWatchMatch[1], rawUrl: url };
+      if (/fb\.watch\//.test(url)) return { type: 'facebook_short', id: null, rawUrl: url };
 
-      // --- Direct media (mp4, webm, mp3, dll) ---
+      // MP4 / WEBM / MP3 / M4A / WAV / OGG / dll
       if (/\.(mp4|webm|ogg|mp3|m4a|wav)(\?.*)?$/i.test(url)) {
         return { type: 'direct', url: url, rawUrl: url };
       }
 
-      // --- Fallback: anggap direct URL ---
+      // Fallback: anggap direct URL
       return { type: 'direct', url: url, rawUrl: url };
     }
 
-    // ============================================================
-    // PREVIEW SAAT URL DIKETIK
-    // ============================================================
     const mediaUrlInput = document.getElementById('mediaUrl');
     const previewDiv = document.getElementById('preview');
 
     mediaUrlInput.addEventListener('input', () => {
       const url = mediaUrlInput.value.trim();
-      if (!url) {
-        previewDiv.style.display = 'none';
-        return;
-      }
+      if (!url) { previewDiv.style.display = 'none'; return; }
       const parsed = parseMediaUrl(url);
       previewDiv.style.display = 'block';
       if (parsed.type === 'tiktok_short' || parsed.type === 'facebook_short') {
-        previewDiv.textContent = `⚠️ Link pendek ${parsed.type.replace('_short', '')} terdeteksi. Gunakan URL video lengkap agar bisa di-embed.`;
+        previewDiv.textContent = `⚠️ Link pendek terdeteksi. Gunakan URL video lengkap.`;
+      } else if (parsed.type === 'direct') {
+        previewDiv.textContent = `✅ Terdeteksi: VIDEO/AUDIO LANGSUNG (MP4/MP3/dll)`;
       } else {
         previewDiv.textContent = `✅ Terdeteksi: ${parsed.type.toUpperCase()}`;
       }
@@ -243,29 +179,22 @@
     // KIRIM PESAN
     // ============================================================
     function sendMessage(message) {
-      // 1. BroadcastChannel (utama)
+      const payloadStr = JSON.stringify(message);
+
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(MQTT_TOPIC, payloadStr);
+      }
       if (channel) {
-        try {
-          channel.postMessage(message);
-        } catch (e) {
-          console.warn('Gagal postMessage via BroadcastChannel:', e);
-        }
+        try { channel.postMessage(message); } catch (e) {}
       }
+      try { localStorage.setItem(STORAGE_KEY, payloadStr); } catch (e) {}
 
-      // 2. Fallback localStorage (untuk kompatibilitas)
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(message));
-      } catch (e) {
-        console.warn('Gagal menyimpan ke localStorage:', e);
-      }
-
-      // Update status
-      const statusDiv = document.getElementById('status');
-      statusDiv.textContent = `✅ Terkirim pada ${new Date().toLocaleTimeString()}`;
+      document.getElementById('status').textContent =
+        `✅ Terkirim pada ${new Date().toLocaleTimeString()}`;
     }
 
     // ============================================================
-    // SUBMIT FORM
+    // SUBMIT
     // ============================================================
     document.getElementById('mediaForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -273,9 +202,15 @@
       const url = mediaUrlInput.value.trim();
       if (!url) return;
 
+      const token = document.getElementById('token').value.trim();
+      if (token !== SECRET_TOKEN) {
+        alert('❌ Token salah! Gunakan token yang benar.');
+        return;
+      }
+
       const parsed = parseMediaUrl(url);
       if (parsed.type === 'tiktok_short' || parsed.type === 'facebook_short') {
-        alert(`Link pendek ${parsed.type.replace('_short', '')} tidak didukung untuk embed. Silakan gunakan URL video lengkap.`);
+        alert(`Link pendek ${parsed.type.replace('_short', '')} tidak didukung. Gunakan URL video lengkap.`);
         return;
       }
 
@@ -285,6 +220,7 @@
 
       const message = {
         type: 'PLAY_MEDIA',
+        token: token,
         payload: {
           url: url,
           parsed: parsed,
@@ -299,18 +235,17 @@
     });
 
     // ============================================================
-    // TOMBOL STOP
+    // STOP
     // ============================================================
     document.getElementById('stopBtn').addEventListener('click', () => {
-      sendMessage({ type: 'STOP_MEDIA', timestamp: Date.now() });
+      const token = document.getElementById('token').value.trim();
+      if (token !== SECRET_TOKEN) {
+        alert('❌ Token salah!');
+        return;
+      }
+      sendMessage({ type: 'STOP_MEDIA', token: token, timestamp: Date.now() });
       document.getElementById('status').textContent = '⏹ Perintah stop dikirim.';
     });
-
-    // ============================================================
-    // INFO AWAL
-    // ============================================================
-    document.getElementById('status').textContent =
-      'Buka overlay.html di OBS atau tab lain, lalu kirim media.';
   </script>
 </body>
 </html>
