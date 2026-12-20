@@ -6,27 +6,43 @@
   <title>Overlay Media Share 100%</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+
     html, body {
       width: 100%; height: 100%;
-      background: transparent;
+      background: transparent;   /* WAJIB transparan untuk OBS */
       overflow: hidden;
       font-family: 'Segoe UI', system-ui, sans-serif;
     }
+
+    /* Kontainer media mengisi seluruh layar */
     #mediaContainer {
       position: fixed; inset: 0;
       display: flex; align-items: center; justify-content: center;
-      background: transparent; z-index: 1;
+      background: transparent;
+      z-index: 1;
     }
+
     #mediaContainer iframe,
     #mediaContainer video {
-      width: 100%; height: 100%; border: none;
-      background: #000; object-fit: contain;
+      width: 100%; height: 100%;
+      border: none;
+      background: #000;
+      object-fit: contain;
     }
-    #mediaContainer audio { width: auto; height: auto; background: transparent; }
 
+    #mediaContainer audio {
+      width: auto; height: auto;
+      background: transparent;
+    }
+
+    /* Overlay info donatur */
     #donorOverlay {
-      position: fixed; bottom: 24px; left: 24px; right: 24px; z-index: 10;
-      display: none; align-items: center; gap: 12px;
+      position: fixed;
+      bottom: 24px; left: 24px; right: 24px;
+      z-index: 10;
+      display: none;
+      align-items: center;
+      gap: 12px;
       padding: 14px 20px;
       background: rgba(0, 0, 0, 0.75);
       backdrop-filter: blur(8px);
@@ -36,42 +52,64 @@
       box-shadow: 0 8px 32px rgba(0,0,0,0.4);
       animation: slideUp 0.35s ease-out;
     }
+
     @keyframes slideUp {
       from { opacity: 0; transform: translateY(20px); }
       to   { opacity: 1; transform: translateY(0); }
     }
-    #donorOverlay .donor-name { font-size: 1.2rem; font-weight: 700; color: #38bdf8; }
-    #donorOverlay .donor-amount { font-size: 1rem; font-weight: 600; color: #fbbf24; margin-left: auto; }
 
+    #donorOverlay .donor-name {
+      font-size: 1.2rem; font-weight: 700; color: #38bdf8;
+    }
+
+    #donorOverlay .donor-amount {
+      font-size: 1rem; font-weight: 600; color: #fbbf24;
+      margin-left: auto;
+    }
+
+    /* Tombol unmute jika autoplay bersuara diblokir */
     #unmuteBtn {
       position: fixed; top: 20px; right: 20px; z-index: 20;
-      padding: 8px 16px; background: rgba(0,0,0,0.7); color: #fff;
-      border: 1px solid rgba(255,255,255,0.3); border-radius: 8px;
-      cursor: pointer; font-size: 0.85rem; display: none;
+      padding: 8px 16px;
+      background: rgba(0,0,0,0.7); color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 8px;
+      cursor: pointer; font-size: 0.85rem;
+      display: none;
     }
     #unmuteBtn:hover { background: rgba(0,0,0,0.9); }
   </style>
 </head>
 <body>
 
+  <!-- Kontainer utama media (kosong saat belum ada media) -->
   <div id="mediaContainer"></div>
 
+  <!-- Info donatur -->
   <div id="donorOverlay">
     <span class="donor-name" id="donorNameDisplay"></span>
     <span class="donor-amount" id="donorAmountDisplay"></span>
   </div>
 
+  <!-- Tombol unmute -->
   <button id="unmuteBtn">🔇 Klik untuk suara</button>
 
+  <!-- MQTT.js dari CDN -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 
   <script>
+    // ============================================================
+    // KONFIGURASI — HARUS SAMA DENGAN KIRIM.HTML
+    // ============================================================
     const CHANNEL_NAME = 'mediaShareChannel_100';
     const STORAGE_KEY  = 'mediaShareMessage_100';
     const MQTT_BROKER  = 'wss://broker.emqx.io:8084/mqtt';
     const MQTT_TOPIC   = 'mediashare100/room_mediashare_2026';
-    const SECRET_TOKEN = 'mediashare123';
+    const SECRET_TOKEN = 'mediashare123'; // HARUS SAMA DENGAN KIRIM.HTML
 
+    // ============================================================
+    // ELEMEN DOM
+    // ============================================================
     const mediaContainer = document.getElementById('mediaContainer');
     const donorOverlay = document.getElementById('donorOverlay');
     const donorNameDisplay = document.getElementById('donorNameDisplay');
@@ -81,6 +119,9 @@
     let currentMediaElement = null;
     let currentIframe = null;
 
+    // ============================================================
+    // BERSIHKAN MEDIA
+    // ============================================================
     function clearMedia() {
       if (currentIframe) {
         currentIframe.src = 'about:blank';
@@ -99,6 +140,9 @@
       unmuteBtn.style.display = 'none';
     }
 
+    // ============================================================
+    // BUILD EMBED URL
+    // ============================================================
     function buildEmbedUrl(parsed, startTime) {
       const start = startTime > 0 ? `&start=${startTime}` : '';
       switch (parsed.type) {
@@ -117,10 +161,14 @@
       }
     }
 
+    // ============================================================
+    // TAMPILKAN MEDIA
+    // ============================================================
     function playMedia(message) {
       const { url, parsed, donor, amount, startTime } = message.payload;
       clearMedia();
 
+      // --- Media langsung: MP4 / WEBM / MP3 / M4A / WAV / OGG ---
       if (parsed.type === 'direct') {
         const isAudio = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i.test(url);
         const el = document.createElement(isAudio ? 'audio' : 'video');
@@ -142,9 +190,15 @@
 
         mediaContainer.appendChild(el);
         currentMediaElement = el;
-      } else {
+      }
+
+      // --- Media embed (iframe) ---
+      else {
         const embedUrl = buildEmbedUrl(parsed, startTime);
-        if (!embedUrl) { console.warn('Tipe media tidak didukung:', parsed.type); return; }
+        if (!embedUrl) {
+          console.warn('Tipe media tidak didukung:', parsed.type);
+          return;
+        }
 
         const iframe = document.createElement('iframe');
         iframe.src = embedUrl;
@@ -157,6 +211,7 @@
         currentIframe = iframe;
       }
 
+      // --- Overlay donatur ---
       if (donor || amount) {
         donorNameDisplay.textContent = donor ? `🎁 ${donor}` : '';
         donorAmountDisplay.textContent = amount ? `Rp ${amount.toLocaleString('id-ID')}` : '';
@@ -166,8 +221,12 @@
       }
     }
 
+    // ============================================================
+    // HANDLE MESSAGE
+    // ============================================================
     function handleMessage(message) {
       if (!message || !message.type) return;
+
       if (message.token !== SECRET_TOKEN) {
         console.warn('🚫 Pesan ditolak: token tidak valid');
         return;
@@ -185,6 +244,9 @@
       }
     }
 
+    // ============================================================
+    // MQTT (utama untuk OBS / lintas browser)
+    // ============================================================
     let mqttClient = null;
     function initMqtt() {
       if (typeof mqtt === 'undefined') {
@@ -218,18 +280,25 @@
     }
     initMqtt();
 
+    // ============================================================
+    // BroadcastChannel (tab browser lokal)
+    // ============================================================
     let channel = null;
     try {
       channel = new BroadcastChannel(CHANNEL_NAME);
       channel.onmessage = (event) => handleMessage(event.data);
     } catch (e) {}
 
+    // ============================================================
+    // localStorage fallback
+    // ============================================================
     window.addEventListener('storage', (event) => {
       if (event.key === STORAGE_KEY && event.newValue) {
         try { handleMessage(JSON.parse(event.newValue)); } catch (e) {}
       }
     });
 
+    // Cek pesan terakhir saat load (30 detik terakhir)
     (function checkLastMessage() {
       try {
         const last = localStorage.getItem(STORAGE_KEY);
@@ -242,6 +311,9 @@
       } catch (e) {}
     })();
 
+    // ============================================================
+    // TOMBOL UNMUTE
+    // ============================================================
     unmuteBtn.addEventListener('click', () => {
       if (currentMediaElement) {
         currentMediaElement.muted = false;
