@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overlay Media Share 100%</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    #mediaContainer {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; z-index: 1;
+    }
+    #mediaContainer iframe,
+    #mediaContainer video {
+      width: 100%; height: 100%; border: none;
+      background: #000; object-fit: contain;
+    }
+    #mediaContainer audio { width: auto; height: auto; background: transparent; }
+
+    #donorOverlay {
+      position: fixed; bottom: 24px; left: 24px; right: 24px; z-index: 10;
+      display: none; align-items: center; gap: 12px;
+      padding: 14px 20px;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      border-left: 4px solid #38bdf8;
+      color: #fff;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      animation: slideUp 0.35s ease-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    #donorOverlay .donor-name { font-size: 1.2rem; font-weight: 700; color: #38bdf8; }
+    #donorOverlay .donor-amount { font-size: 1rem; font-weight: 600; color: #fbbf24; margin-left: auto; }
+
+    #unmuteBtn {
+      position: fixed; top: 20px; right: 20px; z-index: 20;
+      padding: 8px 16px; background: rgba(0,0,0,0.7); color: #fff;
+      border: 1px solid rgba(255,255,255,0.3); border-radius: 8px;
+      cursor: pointer; font-size: 0.85rem; display: none;
+    }
+    #unmuteBtn:hover { background: rgba(0,0,0,0.9); }
+  </style>
+</head>
+<body>
+
+  <div id="mediaContainer"></div>
+
+  <div id="donorOverlay">
+    <span class="donor-name" id="donorNameDisplay"></span>
+    <span class="donor-amount" id="donorAmountDisplay"></span>
+  </div>
+
+  <button id="unmuteBtn">🔇 Klik untuk suara</button>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <script>
+    const CHANNEL_NAME = 'mediaShareChannel_100';
+    const STORAGE_KEY  = 'mediaShareMessage_100';
+    const MQTT_BROKER  = 'wss://broker.emqx.io:8084/mqtt';
+    const MQTT_TOPIC   = 'mediashare100/room_mediashare_2026';
+    const SECRET_TOKEN = 'mediashare123';
+
+    const mediaContainer = document.getElementById('mediaContainer');
+    const donorOverlay = document.getElementById('donorOverlay');
+    const donorNameDisplay = document.getElementById('donorNameDisplay');
+    const donorAmountDisplay = document.getElementById('donorAmountDisplay');
+    const unmuteBtn = document.getElementById('unmuteBtn');
+
+    let currentMediaElement = null;
+    let currentIframe = null;
+
+    function clearMedia() {
+      if (currentIframe) {
+        currentIframe.src = 'about:blank';
+        currentIframe.remove();
+        currentIframe = null;
+      }
+      if (currentMediaElement) {
+        currentMediaElement.pause();
+        currentMediaElement.src = '';
+        currentMediaElement.load();
+        currentMediaElement.remove();
+        currentMediaElement = null;
+      }
+      mediaContainer.innerHTML = '';
+      donorOverlay.style.display = 'none';
+      unmuteBtn.style.display = 'none';
+    }
+
+    function buildEmbedUrl(parsed, startTime) {
+      const start = startTime > 0 ? `&start=${startTime}` : '';
+      switch (parsed.type) {
+        case 'youtube':
+          return `https://www.youtube.com/embed/${parsed.id}?autoplay=1&mute=0&playsinline=1&rel=0${start}`;
+        case 'tiktok':
+          return `https://www.tiktok.com/player/v1/${parsed.id}?autoplay=1&controls=1`;
+        case 'twitter':
+          return `https://x.com/i/status/${parsed.id}/embed`;
+        case 'instagram':
+          return `https://www.instagram.com/${parsed.subType}/${parsed.id}/embed/`;
+        case 'facebook':
+          return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(parsed.rawUrl)}&show_text=false&autoplay=1`;
+        default:
+          return null;
+      }
+    }
+
+    function playMedia(message) {
+      const { url, parsed, donor, amount, startTime } = message.payload;
+      clearMedia();
+
+      if (parsed.type === 'direct') {
+        const isAudio = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i.test(url);
+        const el = document.createElement(isAudio ? 'audio' : 'video');
+        el.src = url;
+        el.autoplay = true;
+        el.controls = true;
+        el.playsInline = true;
+        el.style.width = '100%';
+        el.style.height = '100%';
+
+        el.play().catch(() => {
+          unmuteBtn.style.display = 'block';
+          unmuteBtn.onclick = () => {
+            el.muted = false;
+            el.play().catch(console.warn);
+            unmuteBtn.style.display = 'none';
+          };
+        });
+
+        mediaContainer.appendChild(el);
+        currentMediaElement = el;
+      } else {
+        const embedUrl = buildEmbedUrl(parsed, startTime);
+        if (!embedUrl) { console.warn('Tipe media tidak didukung:', parsed.type); return; }
+
+        const iframe = document.createElement('iframe');
+        iframe.src = embedUrl;
+        iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+        iframe.allowFullscreen = true;
+        iframe.style.width = '100%';
+        iframe.style.height = '100%';
+        iframe.style.border = 'none';
+        mediaContainer.appendChild(iframe);
+        currentIframe = iframe;
+      }
+
+      if (donor || amount) {
+        donorNameDisplay.textContent = donor ? `🎁 ${donor}` : '';
+        donorAmountDisplay.textContent = amount ? `Rp ${amount.toLocaleString('id-ID')}` : '';
+        donorOverlay.style.display = 'flex';
+      } else {
+        donorOverlay.style.display = 'none';
+      }
+    }
+
+    function handleMessage(message) {
+      if (!message || !message.type) return;
+      if (message.token !== SECRET_TOKEN) {
+        console.warn('🚫 Pesan ditolak: token tidak valid');
+        return;
+      }
+
+      switch (message.type) {
+        case 'PLAY_MEDIA':
+          playMedia(message);
+          break;
+        case 'STOP_MEDIA':
+          clearMedia();
+          break;
+        default:
+          console.warn('Tipe pesan tidak dikenal:', message.type);
+      }
+    }
+
+    let mqttClient = null;
+    function initMqtt() {
+      if (typeof mqtt === 'undefined') {
+        console.warn('MQTT.js tidak termuat.');
+        return;
+      }
+      try {
+        mqttClient = mqtt.connect(MQTT_BROKER, {
+          clientId: 'overlay_' + Math.random().toString(16).slice(2, 10),
+          reconnectPeriod: 3000,
+          connectTimeout: 8000
+        });
+        mqttClient.on('connect', () => {
+          console.log('✅ Overlay terhubung ke relay MQTT');
+          mqttClient.subscribe(MQTT_TOPIC, (err) => {
+            if (err) console.warn('Gagal subscribe:', err);
+          });
+        });
+        mqttClient.on('message', (topic, payload) => {
+          try {
+            const msg = JSON.parse(payload.toString());
+            handleMessage(msg);
+          } catch (e) {
+            console.warn('Payload MQTT tidak valid:', e);
+          }
+        });
+        mqttClient.on('error', (err) => console.warn('MQTT error:', err));
+      } catch (e) {
+        console.warn('Gagal init MQTT:', e);
+      }
+    }
+    initMqtt();
+
+    let channel = null;
+    try {
+      channel = new BroadcastChannel(CHANNEL_NAME);
+      channel.onmessage = (event) => handleMessage(event.data);
+    } catch (e) {}
+
+    window.addEventListener('storage', (event) => {
+      if (event.key === STORAGE_KEY && event.newValue) {
+        try { handleMessage(JSON.parse(event.newValue)); } catch (e) {}
+      }
+    });
+
+    (function checkLastMessage() {
+      try {
+        const last = localStorage.getItem(STORAGE_KEY);
+        if (last) {
+          const message = JSON.parse(last);
+          if (message.timestamp && Date.now() - message.timestamp < 30000) {
+            handleMessage(message);
+          }
+        }
+      } catch (e) {}
+    })();
+
+    unmuteBtn.addEventListener('click', () => {
+      if (currentMediaElement) {
+        currentMediaElement.muted = false;
+        currentMediaElement.play().catch(console.warn);
+      }
+      unmuteBtn.style.display = 'none';
+    });
+
+    console.log('🎬 Overlay Media Share 100% siap.');
+  </script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kirim Media — Media Share 100%</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      background: #1e293b;
+      padding: 32px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin-top: 0;
+      margin-bottom: 8px;
+      color: #38bdf8;
+      text-align: center;
+    }
+    .subtitle {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 24px;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #cbd5e1;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      outline: none;
+      border-color: #38bdf8;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    button:active { transform: scale(0.98); }
+    #sendBtn {
+      background: #38bdf8;
+      color: #0f172a;
+      margin-bottom: 10px;
+    }
+    #sendBtn:hover { background: #7dd3fc; }
+    #stopBtn {
+      background: #ef4444;
+      color: white;
+    }
+    #stopBtn:hover { background: #f87171; }
+    #status {
+      margin-top: 16px;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      text-align: center;
+      background: #0f172a;
+      color: #94a3b8;
+      min-height: 20px;
+    }
+    .preview {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      font-size: 0.8rem;
+      color: #7dd3fc;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎬 Media Share 100%</h1>
+    <p class="subtitle">Kirim video/audio ke overlay OBS</p>
+
+    <form id="mediaForm">
+      <label for="mediaUrl">URL Media *</label>
+      <input type="url" id="mediaUrl" required
+             placeholder="https://www.youtube.com/watch?v=...">
+
+      <label for="donorName">Nama Donatur</label>
+      <input type="text" id="donorName" placeholder="Nama Anda (opsional)">
+
+      <label for="amount">Jumlah (Rp)</label>
+      <input type="number" id="amount" placeholder="10000" min="0">
+
+      <label for="startTime">Mulai dari detik (opsional)</label>
+      <input type="number" id="startTime" placeholder="0" min="0" value="0">
+
+      <button type="submit" id="sendBtn">🚀 Kirim ke Overlay</button>
+    </form>
+
+    <button id="stopBtn">⏹ Hentikan Media</button>
+    <div id="status">Siap mengirim.</div>
+    <div id="preview" class="preview" style="display:none;"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    // KONFIGURASI
+    // ============================================================
+    const CHANNEL_NAME = 'mediaShareChannel_100';
+    const STORAGE_KEY = 'mediaShareMessage_100';
+
+    // ============================================================
+    // INISIALISASI KANAL KOMUNIKASI
+    // ============================================================
+    let channel = null;
+    try {
+      channel = new BroadcastChannel(CHANNEL_NAME);
+    } catch (e) {
+      console.warn('BroadcastChannel tidak didukung, fallback ke localStorage.');
+    }
+
+    // ============================================================
+    // PARSER URL MEDIA
+    // ============================================================
+    function parseMediaUrl(url) {
+      url = url.trim();
+
+      // --- YouTube (reguler, short, shorts, embed) ---
+      const ytMatch = url.match(
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
+      );
+      if (ytMatch) {
+        return { type: 'youtube', id: ytMatch[1], rawUrl: url };
+      }
+
+      // --- TikTok (video penuh) ---
+      const ttMatch = url.match(
+        /tiktok\.com\/@[^/]+\/video\/(\d+)/
+      );
+      if (ttMatch) {
+        return { type: 'tiktok', id: ttMatch[1], rawUrl: url };
+      }
+      // TikTok player langsung
+      const ttPlayerMatch = url.match(/tiktok\.com\/player\/v1\/(\d+)/);
+      if (ttPlayerMatch) {
+        return { type: 'tiktok', id: ttPlayerMatch[1], rawUrl: url };
+      }
+      // TikTok short link — tidak bisa di-embed langsung, beri peringatan
+      if (/vm\.tiktok\.com|vt\.tiktok\.com|tiktok\.com\/t\//.test(url)) {
+        return { type: 'tiktok_short', id: null, rawUrl: url };
+      }
+
+      // --- Twitter / X ---
+      const twMatch = url.match(
+        /(?:twitter\.com|x\.com)\/[^/]+\/status\/(\d+)/
+      );
+      if (twMatch) {
+        return { type: 'twitter', id: twMatch[1], rawUrl: url };
+      }
+
+      // --- Instagram (p, reel, tv) ---
+      const igMatch = url.match(
+        /instagram\.com\/(p|reel|tv)\/([a-zA-Z0-9_-]+)/
+      );
+      if (igMatch) {
+        return { type: 'instagram', subType: igMatch[1], id: igMatch[2], rawUrl: url };
+      }
+
+      // --- Facebook ---
+      const fbMatch = url.match(
+        /facebook\.com\/.*\/videos\/(\d+)/
+      );
+      if (fbMatch) {
+        return { type: 'facebook', id: fbMatch[1], rawUrl: url };
+      }
+      const fbWatchMatch = url.match(/facebook\.com\/watch\/\?v=(\d+)/);
+      if (fbWatchMatch) {
+        return { type: 'facebook', id: fbWatchMatch[1], rawUrl: url };
+      }
+      if (/fb\.watch\//.test(url)) {
+        return { type: 'facebook_short', id: null, rawUrl: url };
+      }
+
+      // --- Direct media (mp4, webm, mp3, dll) ---
+      if (/\.(mp4|webm|ogg|mp3|m4a|wav)(\?.*)?$/i.test(url)) {
+        return { type: 'direct', url: url, rawUrl: url };
+      }
+
+      // --- Fallback: anggap direct URL ---
+      return { type: 'direct', url: url, rawUrl: url };
+    }
+
+    // ============================================================
+    // PREVIEW SAAT URL DIKETIK
+    // ============================================================
+    const mediaUrlInput = document.getElementById('mediaUrl');
+    const previewDiv = document.getElementById('preview');
+
+    mediaUrlInput.addEventListener('input', () => {
+      const url = mediaUrlInput.value.trim();
+      if (!url) {
+        previewDiv.style.display = 'none';
+        return;
+      }
+      const parsed = parseMediaUrl(url);
+      previewDiv.style.display = 'block';
+      if (parsed.type === 'tiktok_short' || parsed.type === 'facebook_short') {
+        previewDiv.textContent = `⚠️ Link pendek ${parsed.type.replace('_short', '')} terdeteksi. Gunakan URL video lengkap agar bisa di-embed.`;
+      } else {
+        previewDiv.textContent = `✅ Terdeteksi: ${parsed.type.toUpperCase()}`;
+      }
+    });
+
+    // ============================================================
+    // KIRIM PESAN
+    // ============================================================
+    function sendMessage(message) {
+      // 1. BroadcastChannel (utama)
+      if (channel) {
+        try {
+          channel.postMessage(message);
+        } catch (e) {
+          console.warn('Gagal postMessage via BroadcastChannel:', e);
+        }
+      }
+
+      // 2. Fallback localStorage (untuk kompatibilitas)
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(message));
+      } catch (e) {
+        console.warn('Gagal menyimpan ke localStorage:', e);
+      }
+
+      // Update status
+      const statusDiv = document.getElementById('status');
+      statusDiv.textContent = `✅ Terkirim pada ${new Date().toLocaleTimeString()}`;
+    }
+
+    // ============================================================
+    // SUBMIT FORM
+    // ============================================================
+    document.getElementById('mediaForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const url = mediaUrlInput.value.trim();
+      if (!url) return;
+
+      const parsed = parseMediaUrl(url);
+      if (parsed.type === 'tiktok_short' || parsed.type === 'facebook_short') {
+        alert(`Link pendek ${parsed.type.replace('_short', '')} tidak didukung untuk embed. Silakan gunakan URL video lengkap.`);
+        return;
+      }
+
+      const donorName = document.getElementById('donorName').value.trim();
+      const amount = document.getElementById('amount').value.trim();
+      const startTime = parseInt(document.getElementById('startTime').value, 10) || 0;
+
+      const message = {
+        type: 'PLAY_MEDIA',
+        payload: {
+          url: url,
+          parsed: parsed,
+          donor: donorName || null,
+          amount: amount ? parseInt(amount, 10) : null,
+          startTime: startTime,
+          timestamp: Date.now()
+        }
+      };
+
+      sendMessage(message);
+    });
+
+    // ============================================================
+    // TOMBOL STOP
+    // ============================================================
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      sendMessage({ type: 'STOP_MEDIA', timestamp: Date.now() });
+      document.getElementById('status').textContent = '⏹ Perintah stop dikirim.';
+    });
+
+    // ============================================================
+    // INFO AWAL
+    // ============================================================
+    document.getElementById('status').textContent =
+      'Buka overlay.html di OBS atau tab lain, lalu kirim media.';
+  </script>
+</body>
+</html>

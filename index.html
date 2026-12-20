@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Media Share 100% — Menu</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: #1e293b;
+      padding: 40px 32px;
+      border-radius: 20px;
+      width: 100%; max-width: 460px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      border: 1px solid #334155;
+      text-align: center;
+    }
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 8px;
+      color: #38bdf8;
+    }
+    p.sub {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-bottom: 32px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      padding: 16px 20px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-size: 1rem;
+      font-weight: 600;
+      transition: transform 0.15s, background 0.2s;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+    }
+    .btn .icon {
+      font-size: 1.6rem;
+      flex-shrink: 0;
+    }
+    .btn .text { text-align: left; }
+    .btn .text small {
+      display: block;
+      font-weight: 400;
+      font-size: 0.75rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .btn.kirim { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .btn.kirim:hover { background: #7dd3fc; }
+    .btn.overlay { background: #1e293b; color: #f1f5f9; }
+    .btn.overlay:hover { background: #334155; }
+    .footer {
+      margin-top: 24px;
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🎬 Media Share 100%</h1>
+    <p class="sub">Pilih halaman yang ingin dibuka</p>
+
+    <a href="kirim.html" class="btn kirim">
+      <span class="icon">📤</span>
+      <span class="text">
+        Form Pengirim
+        <small>Kirim video/audio ke overlay OBS</small>
+      </span>
+    </a>
+
+    <a href="overlay.html" class="btn overlay">
+      <span class="icon">🖥️</span>
+      <span class="text">
+        Overlay OBS
+        <small>Tempel di Browser Source OBS Studio</small>
+      </span>
+    </a>
+
+    <p class="footer">Media Share 100% · by Zavandha</p>
+  </div>
+</body>
+</html>
